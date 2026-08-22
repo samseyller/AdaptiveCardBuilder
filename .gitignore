@@ -1,0 +1,7 @@
+# Generated cards and local settings
+*.local.json
+.env
+
+# PowerShell test output
+TestResults/
+*.trx

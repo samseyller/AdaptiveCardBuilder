@@ -60,6 +60,31 @@ New-ACFactSet -Facts ([ordered]@{
 })
 ```
 
+You can also convert one normal PowerShell object directly. Source property order is preserved,
+and `-Property` selects or reorders the displayed facts:
+
+```powershell
+Test-NetConnection example.com -Port 443 |
+    New-ACFactSet -Property `
+        ComputerName,
+        RemoteAddress,
+        RemotePort,
+        TcpTestSucceeded
+```
+
+Calculated properties from `Select-Object` can provide friendlier labels or custom formatting:
+
+```powershell
+Test-NetConnection example.com -Port 443 |
+    Select-Object `
+        @{ Name = 'Destination'; Expression = { $_.ComputerName } },
+        @{ Name = 'TCP port'; Expression = { $_.RemotePort } },
+        @{ Name = 'Connected'; Expression = { $_.TcpTestSucceeded } } |
+    New-ACFactSet
+```
+
+A FactSet accepts exactly one pipeline object. Use `New-ACTable` when a command returns multiple objects.
+
 ### Tables
 
 Headers and their order are derived from the first object's properties. Every cell wraps long text.

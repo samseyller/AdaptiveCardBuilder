@@ -41,6 +41,62 @@ Describe 'AdaptiveCardBuilder' {
             @($factSet.facts.title) | Should Be @('First', 'Second', 'Third')
         }
 
+        It 'creates facts from a PowerShell object and preserves property order' {
+            $inputObject = [pscustomobject] [ordered]@{
+                ComputerName     = 'example.com'
+                RemotePort       = 443
+                TcpTestSucceeded = $true
+            }
+
+            $factSet = New-ACFactSet -InputObject $inputObject
+            @($factSet.facts.title) | Should Be @('ComputerName', 'RemotePort', 'TcpTestSucceeded')
+            @($factSet.facts.value) | Should Be @('example.com', '443', 'True')
+        }
+
+        It 'accepts one object from the pipeline and selects properties in requested order' {
+            $inputObject = [pscustomobject] [ordered]@{
+                ComputerName = 'example.com'
+                RemoteAddress = '192.0.2.10'
+                RemotePort = 443
+                TcpTestSucceeded = $true
+            }
+
+            $factSet = $inputObject | New-ACFactSet -Property TcpTestSucceeded, ComputerName
+            @($factSet.facts.title) | Should Be @('TcpTestSucceeded', 'ComputerName')
+            @($factSet.facts.value) | Should Be @('True', 'example.com')
+        }
+
+        It 'converts null object properties to empty strings' {
+            $factSet = [pscustomobject]@{ Result = $null } | New-ACFactSet
+            $factSet.facts[0].value | Should Be ''
+        }
+
+        It 'rejects a requested property that does not exist' {
+            $errorMessage = $null
+            try {
+                [pscustomobject]@{ Name = 'one' } |
+                    New-ACFactSet -Property Missing -ErrorAction Stop
+            }
+            catch {
+                $errorMessage = $_.Exception.Message
+            }
+
+            $errorMessage | Should Match "property named 'Missing'"
+        }
+
+        It 'rejects multiple pipeline objects and recommends a table' {
+            $errorMessage = $null
+            try {
+                @([pscustomobject]@{ Name = 'one' }, [pscustomobject]@{ Name = 'two' }) |
+                    New-ACFactSet -ErrorAction Stop
+            }
+            catch {
+                $errorMessage = $_.Exception.Message
+            }
+
+            $errorMessage | Should Match 'New-ACTable'
+        }
+
         It 'creates an Action.OpenUrl button' {
             $button = New-ACButton -Text 'Open' -Url 'https://example.com' -Style Positive
             $button.type | Should Be 'Action.OpenUrl'
